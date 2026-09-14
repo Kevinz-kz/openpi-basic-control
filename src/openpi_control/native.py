@@ -13,6 +13,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Iterable
+from dataclasses import fields
 from importlib.resources import files
 from pathlib import Path
 from typing import TextIO
@@ -419,11 +420,16 @@ class NativeArmBackend(ArmBackend):
                 ",".join(f"{value:g}" for value in config.connection.reset_pose_rad),
                 "--fr3_fault_action",
                 config.connection.fault_action,
-                # The law is a file the node loads, never a compiled-in default,
-                # so a simulation reading the same file runs the same law.
-                "--fr3_law",
-                str(assets.fr3_law),
             ]
+            for parameter in fields(config.connection.parameters):
+                value = getattr(config.connection.parameters, parameter.name)
+                if isinstance(value, tuple):
+                    encoded = ",".join(repr(item) for item in value)
+                elif isinstance(value, bool):
+                    encoded = "true" if value else "false"
+                else:
+                    encoded = repr(value)
+                connection_args.extend([f"--fr3_{parameter.name}", encoded])
             # The gripper flags are omitted entirely for an arm-only FR3: the
             # node reads an empty --robotiq_transport as "no effector" and
             # reports seven joints.
@@ -1021,9 +1027,7 @@ class NativeArmBackend(ArmBackend):
             self._raise_if_hardware_fault()
             if self._closed or not self._running:
                 if self._reader_error is not None:
-                    raise NativeProcessError(
-                        f"native protocol reader failed: {self._reader_error}"
-                    )
+                    raise NativeProcessError(f"native protocol reader failed: {self._reader_error}")
                 raise NativeProcessError("native process is not running")
             while self._inputs is None:
                 self._raise_if_hardware_fault()

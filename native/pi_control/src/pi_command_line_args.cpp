@@ -172,9 +172,27 @@ CommandLineArgs::CommandLineArgs(int argc, char** argv) {
         OPT_FR3_FAULT_ACTION, po::value<std::string>()->default_value("stop"),
         "What an FR3 control fault does: stop (end the session where the reflex "
         "left the arm) or home (drive to the reset pose first)")(
-        OPT_FR3_LAW, po::value<std::string>()->default_value(""),
-        "FR3 law JSON (gains, limits, torque conditioning, collision thresholds), "
-        "loaded at startup so nothing about the law is compiled in")(
+        "fr3_joint_stiffness", po::value<std::string>(), "FR3 joint_stiffness parameter")(
+        "fr3_joint_damping", po::value<std::string>(), "FR3 joint_damping parameter")(
+        "fr3_cartesian_stiffness", po::value<std::string>(), "FR3 cartesian_stiffness parameter")(
+        "fr3_cartesian_damping", po::value<std::string>(), "FR3 cartesian_damping parameter")(
+        "fr3_joint_lower", po::value<std::string>(), "FR3 joint_lower parameter")(
+        "fr3_joint_upper", po::value<std::string>(), "FR3 joint_upper parameter")(
+        "fr3_joint_margin", po::value<std::string>(), "FR3 joint_margin parameter")(
+        "fr3_joint_limit_stiffness", po::value<std::string>(), "FR3 joint_limit_stiffness parameter")(
+        "fr3_velocity_limit", po::value<std::string>(), "FR3 velocity_limit parameter")(
+        "fr3_velocity_margin", po::value<std::string>(), "FR3 velocity_margin parameter")(
+        "fr3_velocity_limit_stiffness", po::value<std::string>(), "FR3 velocity_limit_stiffness parameter")(
+        "fr3_elbow_velocity_limit", po::value<std::string>(), "FR3 elbow_velocity_limit parameter")(
+        "fr3_cartesian_lower", po::value<std::string>(), "FR3 cartesian_lower parameter")(
+        "fr3_cartesian_upper", po::value<std::string>(), "FR3 cartesian_upper parameter")(
+        "fr3_cartesian_margin", po::value<std::string>(), "FR3 cartesian_margin parameter")(
+        "fr3_cartesian_limit_stiffness", po::value<std::string>(), "FR3 cartesian_limit_stiffness parameter")(
+        "fr3_torque_limit", po::value<std::string>(), "FR3 torque_limit parameter")(
+        "fr3_torque_filter_cutoff_hz", po::value<std::string>(), "FR3 torque_filter_cutoff_hz parameter")(
+        "fr3_torque_rate_limit", po::value<std::string>(), "FR3 torque_rate_limit parameter")(
+        "fr3_collision_torque_thresholds", po::value<std::string>(), "FR3 collision_torque_thresholds parameter")(
+        "fr3_collision_force_thresholds", po::value<std::string>(), "FR3 collision_force_thresholds parameter")(
         OPT_VERSION, "Print the node version and exit")(
         OPT_ROBOTIQ_TRANSPORT, po::value<std::string>()->default_value(""),
         "Robotiq transport: rtu or tcp")(
@@ -660,7 +678,6 @@ CommandLineArgs::CommandLineArgs(int argc, char** argv) {
     fr3_address = vm[OPT_FR3_ADDRESS].as<std::string>();
     fr3_reset_pose = vm[OPT_FR3_RESET_POSE].as<std::string>();
     fr3_fault_action = vm[OPT_FR3_FAULT_ACTION].as<std::string>();
-    fr3_law = vm[OPT_FR3_LAW].as<std::string>();
     robotiq_transport = vm[OPT_ROBOTIQ_TRANSPORT].as<std::string>();
     robotiq_endpoint = vm[OPT_ROBOTIQ_ENDPOINT].as<std::string>();
     robotiq_port = vm[OPT_ROBOTIQ_PORT].as<int>();
@@ -708,8 +725,32 @@ CommandLineArgs::CommandLineArgs(int argc, char** argv) {
                      fr3_fault_action.c_str());
             exit(2);
         }
-        if (fr3_law.empty()) {
-            PI_ERROR("FR3 requires --%s", OPT_FR3_LAW);
+        std::map<std::string, std::string> parameters;
+        if (vm.count("fr3_joint_stiffness")) parameters["joint_stiffness"] = vm["fr3_joint_stiffness"].as<std::string>();
+        if (vm.count("fr3_joint_damping")) parameters["joint_damping"] = vm["fr3_joint_damping"].as<std::string>();
+        if (vm.count("fr3_cartesian_stiffness")) parameters["cartesian_stiffness"] = vm["fr3_cartesian_stiffness"].as<std::string>();
+        if (vm.count("fr3_cartesian_damping")) parameters["cartesian_damping"] = vm["fr3_cartesian_damping"].as<std::string>();
+        if (vm.count("fr3_joint_lower")) parameters["joint_lower"] = vm["fr3_joint_lower"].as<std::string>();
+        if (vm.count("fr3_joint_upper")) parameters["joint_upper"] = vm["fr3_joint_upper"].as<std::string>();
+        if (vm.count("fr3_joint_margin")) parameters["joint_margin"] = vm["fr3_joint_margin"].as<std::string>();
+        if (vm.count("fr3_joint_limit_stiffness")) parameters["joint_limit_stiffness"] = vm["fr3_joint_limit_stiffness"].as<std::string>();
+        if (vm.count("fr3_velocity_limit")) parameters["velocity_limit"] = vm["fr3_velocity_limit"].as<std::string>();
+        if (vm.count("fr3_velocity_margin")) parameters["velocity_margin"] = vm["fr3_velocity_margin"].as<std::string>();
+        if (vm.count("fr3_velocity_limit_stiffness")) parameters["velocity_limit_stiffness"] = vm["fr3_velocity_limit_stiffness"].as<std::string>();
+        if (vm.count("fr3_elbow_velocity_limit")) parameters["elbow_velocity_limit"] = vm["fr3_elbow_velocity_limit"].as<std::string>();
+        if (vm.count("fr3_cartesian_lower")) parameters["cartesian_lower"] = vm["fr3_cartesian_lower"].as<std::string>();
+        if (vm.count("fr3_cartesian_upper")) parameters["cartesian_upper"] = vm["fr3_cartesian_upper"].as<std::string>();
+        if (vm.count("fr3_cartesian_margin")) parameters["cartesian_margin"] = vm["fr3_cartesian_margin"].as<std::string>();
+        if (vm.count("fr3_cartesian_limit_stiffness")) parameters["cartesian_limit_stiffness"] = vm["fr3_cartesian_limit_stiffness"].as<std::string>();
+        if (vm.count("fr3_torque_limit")) parameters["torque_limit"] = vm["fr3_torque_limit"].as<std::string>();
+        if (vm.count("fr3_torque_filter_cutoff_hz")) parameters["torque_filter_cutoff_hz"] = vm["fr3_torque_filter_cutoff_hz"].as<std::string>();
+        if (vm.count("fr3_torque_rate_limit")) parameters["torque_rate_limit"] = vm["fr3_torque_rate_limit"].as<std::string>();
+        if (vm.count("fr3_collision_torque_thresholds")) parameters["collision_torque_thresholds"] = vm["fr3_collision_torque_thresholds"].as<std::string>();
+        if (vm.count("fr3_collision_force_thresholds")) parameters["collision_force_thresholds"] = vm["fr3_collision_force_thresholds"].as<std::string>();
+        try {
+            fr3_parameters = FR3Law::parse(parameters);
+        } catch (const std::exception& error) {
+            PI_ERROR("%s", error.what());
             exit(2);
         }
         if (!robotiq_transport.empty() && !franka_hand_address.empty()) {

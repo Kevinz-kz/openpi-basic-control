@@ -1,17 +1,12 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <string>
 
 #include "pi_fr3_controller.hpp"
 
-// The FR3 control law as one file, FR3_law.json in the openpi_control package.
-//
-// The node loads it at startup from --fr3_law, the path the Python layer
-// resolves inside the package (or an explicit FR3Connection.law_path), and a
-// simulation that mirrors the node reads the same file. Nothing about the law
-// is compiled in, so a change to it moves the arm and its twin together and
-// needs no rebuild.
+// Validated FR3 parameters supplied directly through named command-line options.
 struct FR3Law {
     FR3ControllerGains gains;
     FR3ControllerLimits limits;
@@ -27,10 +22,5 @@ struct FR3Law {
     // Where the values came from, for the startup log.
     std::string source;
 
-    // Reads and validates a file. Every key is required, unknown keys are
-    // rejected, arrays must have exactly their length, values must be finite
-    // and every lower bound must sit below its upper bound. Throws
-    // std::runtime_error naming the source and the offending key.
-    static FR3Law load(const std::string& path);
-    static FR3Law parse(const std::string& text, const std::string& source);
+    static FR3Law parse(const std::map<std::string, std::string>& values);
 };

@@ -4,14 +4,12 @@
 
 #include "pi_fr3_controller.hpp"
 #include "pi_fr3_law.hpp"
+#include "fr3_parameter_fixture.hpp"
 
 namespace {
 
-// The law the package ships, so these tests never carry a copy of a gain.
-const FR3Law& packaged_law() {
-    static const FR3Law law = FR3Law::load(
-        std::string(OPENPI_CONTROL_SOURCE_DIR) + "/src/openpi_control/models/arms/FR3/FR3_law.json");
-    return law;
+FR3Law packaged_law() {
+    return FR3Law::parse(fr3_parameter_values());
 }
 
 FR3Controller make_controller() {

@@ -29,6 +29,7 @@ from .exceptions import (
     StaleStateError,
     StateTimeoutError,
 )
+from .fr3_parameters import FR3ImpedanceParameters
 from .session import ArmSession
 from .teleop import TeleopPair
 from .types import (
@@ -58,6 +59,7 @@ __all__ = [
     "EffectorState",
     "EthernetConnection",
     "FR3Connection",
+    "FR3ImpedanceParameters",
     "FollowerArm",
     "FrankaHandConnection",
     "HardwareFaultError",

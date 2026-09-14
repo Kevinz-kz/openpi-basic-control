@@ -1,31 +1,17 @@
 #include <gtest/gtest.h>
 
-#include <fstream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 
-#include "json/json.hpp"
 #include "pi_fr3_law.hpp"
+#include "fr3_parameter_fixture.hpp"
 
 namespace {
 
-std::string packaged_path() {
-    return std::string(OPENPI_CONTROL_SOURCE_DIR) +
-           "/src/openpi_control/models/arms/FR3/FR3_law.json";
-}
-
-nlohmann::json packaged_json() {
-    std::ifstream file(packaged_path());
-    std::stringstream buffer;
-    buffer << file.rdbuf();
-    return nlohmann::json::parse(buffer.str());
-}
-
-// The message names the key, which is what a person editing the file needs.
-void expect_rejected(const nlohmann::json& law, const std::string& key) {
+// Rejected parameters identify the offending field.
+void expect_rejected(const std::map<std::string, std::string>& law, const std::string& key) {
     try {
-        FR3Law::parse(law.dump(), "test");
+        FR3Law::parse(law);
         FAIL() << "accepted a law with a bad " << key;
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find(key), std::string::npos) << error.what();
@@ -34,9 +20,9 @@ void expect_rejected(const nlohmann::json& law, const std::string& key) {
 
 }  // namespace
 
-TEST(FR3Law, LoadsThePackagedFile) {
-    const FR3Law law = FR3Law::load(packaged_path());
-    EXPECT_EQ(law.source, packaged_path());
+TEST(FR3Law, LoadsDirectParameters) {
+    const FR3Law law = FR3Law::parse(fr3_parameter_values());
+    EXPECT_EQ(law.source, "command-line parameters");
     for (size_t i = 0; i < 7; ++i) {
         EXPECT_LT(law.limits.joint_lower[i], law.limits.joint_upper[i]);
         EXPECT_GT(law.limits.velocity[i], 0.0);
@@ -48,31 +34,31 @@ TEST(FR3Law, LoadsThePackagedFile) {
     EXPECT_TRUE(law.torque_rate_limit);
 }
 
-TEST(FR3Law, RejectsAMalformedFile) {
-    nlohmann::json missing = packaged_json();
+TEST(FR3Law, RejectsMalformedParameters) {
+    auto missing = fr3_parameter_values();
     missing.erase("joint_stiffness");
     expect_rejected(missing, "joint_stiffness");
 
-    // nlohmann would read the first seven of a longer array without a word.
-    nlohmann::json too_long = packaged_json();
-    too_long["joint_damping"] = {4, 6, 5, 5, 3, 2, 1, 1};
+    // Extra entries must not be silently truncated.
+    auto too_long = fr3_parameter_values();
+    too_long["joint_damping"] = "4,6,5,5,3,2,1,1";
     expect_rejected(too_long, "joint_damping");
 
-    nlohmann::json too_short = packaged_json();
-    too_short["torque_limit"] = {86, 86, 86};
+    auto too_short = fr3_parameter_values();
+    too_short["torque_limit"] = "86,86,86";
     expect_rejected(too_short, "torque_limit");
 
-    nlohmann::json boolean_number = packaged_json();
-    boolean_number["joint_margin"] = true;
+    auto boolean_number = fr3_parameter_values();
+    boolean_number["joint_margin"] = "true";
     expect_rejected(boolean_number, "joint_margin");
 
-    nlohmann::json unknown = packaged_json();
-    unknown["joint_stiffnes"] = 1;
+    auto unknown = fr3_parameter_values();
+    unknown["joint_stiffnes"] = "1";
     expect_rejected(unknown, "joint_stiffnes");
 
-    nlohmann::json inverted = packaged_json();
-    inverted["joint_lower"][0] = 3.0;
+    auto inverted = fr3_parameter_values();
+    inverted["joint_lower"] = "3,-1.68,-2.8,-2.95,-2.7,0.45,-2.9";
     expect_rejected(inverted, "joint");
 
-    EXPECT_THROW(FR3Law::load("/nonexistent/FR3_law.json"), std::runtime_error);
+    EXPECT_THROW(FR3Law::parse({}), std::runtime_error);
 }

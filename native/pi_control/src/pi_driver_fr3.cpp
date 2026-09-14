@@ -172,7 +172,7 @@ struct DriverFR3::Impl {
 
 DriverFR3::DriverFR3(Device* device, const CommandLineArgs& cla)
     : Driver(device, cla), cla_(cla), impl_(std::make_unique<Impl>()),
-      law_(FR3Law::load(cla.fr3_law)), controller_(law_.gains, law_.limits),
+      law_(cla.fr3_parameters), controller_(law_.gains, law_.limits),
       reset_pose_(parse_array<7>(cla.fr3_reset_pose, "FR3 reset pose")) {}
 
 DriverFR3::~DriverFR3() { close(); }
@@ -202,8 +202,7 @@ ReturnCode DriverFR3::open(int baud_rate) {
     (void)baud_rate;
     try {
         {
-            // The log is the record of which law ran: the file can be edited
-            // in place, and --fr3_law can point anywhere.
+            // Record the parameters supplied by the owning Python process.
             std::ostringstream stiffness;
             for (size_t i = 0; i < law_.gains.joint_stiffness.size(); ++i) {
                 stiffness << (i ? "," : "") << law_.gains.joint_stiffness[i];

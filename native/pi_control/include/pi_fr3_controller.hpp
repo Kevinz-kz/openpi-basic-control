@@ -2,9 +2,7 @@
 
 #include <array>
 
-// No values here: the law comes from FR3_law.json through FR3Law, so that the
-// arm and any simulation of it read one file. A zero-initialised instance is
-// not a usable controller.
+// Values are supplied by the validated FR3 parameters before control starts.
 struct FR3ControllerGains {
     std::array<double, 6> cartesian_stiffness{};
     std::array<double, 6> cartesian_damping{};

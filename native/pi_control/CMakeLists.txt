@@ -166,6 +166,7 @@ target_link_options(pi_trossen_shim PRIVATE "LINKER:--exclude-libs,ALL")
 add_executable(${OPENPI_CONTROL_TARGET} ${COMMON_SOURCES})
 
 target_link_libraries(${OPENPI_CONTROL_TARGET}
+  Eigen3::Eigen3
   ${PC_ZMQ_LDFLAGS}
   ${PINOCCHIO_LDFLAGS}
   Boost::program_options

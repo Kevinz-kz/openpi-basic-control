@@ -1,57 +1,63 @@
 #include "pi_fr3_law.hpp"
 
 #include <cmath>
-#include <fstream>
 #include <initializer_list>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 
-#include "json/json.hpp"
 
 namespace {
 
-using json = nlohmann::json;
+using Parameters = std::map<std::string, std::string>;
 
 [[noreturn]] void fail(const std::string& source, const std::string& what) {
     throw std::runtime_error("FR3 law " + source + ": " + what);
 }
 
-const json& field(const json& root, const char* key, const std::string& source) {
+const std::string& field(const Parameters& root, const char* key, const std::string& source) {
     const auto it = root.find(key);
     if (it == root.end()) fail(source, std::string("missing ") + key);
-    return *it;
+    return it->second;
 }
 
-// is_number() is false for booleans, so `true` cannot pass as 1.
-double finite_number(const json& value, const std::string& key, const std::string& source) {
-    if (!value.is_number()) fail(source, key + " must be a number");
-    const double number = value.get<double>();
-    if (!std::isfinite(number)) fail(source, key + " must be finite");
+double finite_number(const std::string& value, const std::string& key, const std::string& source) {
+    size_t consumed = 0;
+    double number = 0.0;
+    try {
+        number = std::stod(value, &consumed);
+    } catch (const std::exception&) {
+        fail(source, key + " must be a number");
+    }
+    if (consumed != value.size() || !std::isfinite(number)) {
+        fail(source, key + " must be finite and numeric");
+    }
     return number;
 }
 
-double number(const json& root, const char* key, const std::string& source) {
+double number(const Parameters& root, const char* key, const std::string& source) {
     return finite_number(field(root, key, source), key, source);
 }
 
-bool boolean(const json& root, const char* key, const std::string& source) {
-    const json& value = field(root, key, source);
-    if (!value.is_boolean()) fail(source, std::string(key) + " must be true or false");
-    return value.get<bool>();
+bool boolean(const Parameters& root, const char* key, const std::string& source) {
+    const auto& value = field(root, key, source);
+    if (value != "true" && value != "false") fail(source, std::string(key) + " must be true or false");
+    return value == "true";
 }
 
-// nlohmann's own std::array conversion reads the first N items of a longer
-// array without complaint, so the length is checked here first.
 template <size_t N>
-std::array<double, N> numbers(const json& root, const char* key, const std::string& source) {
-    const json& value = field(root, key, source);
-    if (!value.is_array() || value.size() != N) {
-        fail(source, std::string(key) + " must be an array of " + std::to_string(N) + " numbers");
-    }
+std::array<double, N> numbers(const Parameters& root, const char* key, const std::string& source) {
+    const auto& value = field(root, key, source);
+    std::istringstream stream(value);
     std::array<double, N> result{};
-    for (size_t i = 0; i < N; ++i) {
-        result[i] = finite_number(value[i], key, source);
+    std::string token;
+    size_t count = 0;
+    while (std::getline(stream, token, ',')) {
+        if (count == N) fail(source, std::string(key) + " has too many values");
+        result[count++] = finite_number(token, key, source);
+    }
+    if (count != N || value.empty() || value.back() == ',') {
+        fail(source, std::string(key) + " must contain " + std::to_string(N) + " numbers");
     }
     return result;
 }
@@ -72,9 +78,8 @@ void require_ordered(const std::array<double, N>& lower, const std::array<double
     }
 }
 
-const std::set<std::string>& known_keys() {
-    static const std::set<std::string> keys = {
-        "schema",
+std::set<std::string> known_keys() {
+    return {
         "joint_stiffness",
         "joint_damping",
         "cartesian_stiffness",
@@ -97,23 +102,16 @@ const std::set<std::string>& known_keys() {
         "collision_torque_thresholds",
         "collision_force_thresholds",
     };
-    return keys;
 }
 
 }  // namespace
 
-FR3Law FR3Law::parse(const std::string& text, const std::string& source) {
-    json root;
-    try {
-        root = json::parse(text);
-    } catch (const json::exception& error) {
-        fail(source, error.what());
+FR3Law FR3Law::parse(const std::map<std::string, std::string>& root) {
+    const std::string source = "command-line parameters";
+    const auto keys = known_keys();
+    for (const auto& item : root) {
+        if (keys.count(item.first) == 0) fail(source, "unknown key " + item.first);
     }
-    if (!root.is_object()) fail(source, "must be a JSON object");
-    for (const auto& item : root.items()) {
-        if (known_keys().count(item.key()) == 0) fail(source, "unknown key " + item.key());
-    }
-    if (number(root, "schema", source) != 1.0) fail(source, "schema must be 1");
 
     FR3Law law;
     law.source = source;
@@ -154,12 +152,4 @@ FR3Law FR3Law::parse(const std::string& text, const std::string& source) {
         if (margin < 0.0) fail(source, "margins must not be negative");
     }
     return law;
-}
-
-FR3Law FR3Law::load(const std::string& path) {
-    std::ifstream file(path);
-    if (!file) fail(path, "cannot open");
-    std::stringstream buffer;
-    buffer << file.rdbuf();
-    return parse(buffer.str(), path);
 }

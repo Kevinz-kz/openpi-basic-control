@@ -151,18 +151,28 @@ with ArmSession() as session:
 Policy targets may arrive at a lower frequency while libfranka continues its
 1 kHz torque callback. Position targets remain active until replaced or held.
 
-The law itself lives in one file, `src/openpi_control/models/arms/FR3/FR3_law.json`:
-the joint and Cartesian impedance gains, the joint, velocity and Cartesian
-limits with their soft-limit margins and push-back stiffnesses, the elbow
-velocity check, the torque clamp, libfranka's torque filter cutoff and rate
-limit switch, and the collision thresholds. The node loads it at startup from
-`--fr3_law`, which the Python layer resolves to the packaged file, or to
-`FR3Connection(law_path=...)` for an experiment, and logs the path and joint
-stiffness it loaded. Nothing about the law is compiled in: a simulation that
-reads the same file runs the same law, and a change to the file needs no
-rebuild. The file is read strictly -- every key required, no unknown keys,
-exact array lengths, finite values, every lower bound below its upper bound --
-and a violation stops the node before it touches the arm.
+Configure the law with `FR3ImpedanceParameters`, a frozen dataclass with the
+original stock defaults:
+
+```python
+from openpi_control import FR3Connection, FR3ImpedanceParameters
+
+connection = FR3Connection(
+    "192.168.1.10",
+    parameters=FR3ImpedanceParameters(torque_filter_cutoff_hz=80.0),
+)
+```
+
+The Python launcher passes every field directly to the native node as
+`--fr3_<field>`; tuples use comma-separated values, and booleans use `true` or
+`false`. The node requires the full parameter set for FR3 and validates array
+lengths, finite values, positive limits and ordered bounds before opening the
+robot connection. Other arm types do not require FR3 parameters.
+
+The former `FR3Connection.law_path`, `--fr3_law` and packaged `FR3_law.json`
+have been removed. No law file is read or generated. Custom parameters require
+this version of both the Python launcher and native node; an older node rejects
+the new options. Parameter changes do not require rebuilding the node.
 
 Joint, velocity, Cartesian, torque, collision, owner-liveness, and command
 shape checks remain active. libfranka supplies the robot dynamics and

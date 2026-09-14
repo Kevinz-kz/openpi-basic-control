@@ -8,6 +8,7 @@ from openpi_control import (
     ConfigurationError,
     EthernetConnection,
     FR3Connection,
+    FR3ImpedanceParameters,
     FrankaHandConnection,
     InputLayout,
     RobotiqConnection,
@@ -97,23 +98,15 @@ def test_fr3_fault_action_defaults_to_stopping_in_place() -> None:
         FR3Connection("192.168.1.10", fault_action="park")
 
 
-def test_fr3_law_is_the_packaged_file_unless_a_path_overrides_it(tmp_path) -> None:
-    packaged = ArmConfig("follower", "FR3", FR3Connection("192.168.1.10")).resolve_assets()
-    assert packaged.fr3_law is not None
-    assert packaged.fr3_law.name == "FR3_law.json" and packaged.fr3_law.is_file()
-
-    candidate = tmp_path / "candidate.json"
-    candidate.write_text(packaged.fr3_law.read_text())
-    overridden = ArmConfig(
-        "follower", "FR3", FR3Connection("192.168.1.10", law_path=candidate)
-    ).resolve_assets()
-    assert overridden.fr3_law == candidate.resolve()
-
-    # A law that is not there is a missing asset, like any other model file.
-    with pytest.raises(ConfigurationError, match="missing model assets"):
-        ArmConfig(
-            "follower", "FR3", FR3Connection("192.168.1.10", law_path=tmp_path / "gone.json")
-        ).resolve_assets()
+def test_fr3_parameters_have_defaults_and_accept_overrides() -> None:
+    connection = FR3Connection("192.168.1.10")
+    assert connection.parameters.joint_stiffness == (40, 30, 50, 25, 35, 25, 10)
+    parameters = FR3ImpedanceParameters(torque_filter_cutoff_hz=80.0)
+    overridden = FR3Connection("192.168.1.10", parameters=parameters)
+    assert overridden.parameters is parameters
+    assert ArmConfig("follower", "FR3", overridden).resolve_assets().model_config.is_file()
+    with pytest.raises(ValueError, match="positive"):
+        FR3ImpedanceParameters(torque_filter_cutoff_hz=0.0)
 
 
 def test_fr3_accepts_the_franka_hand_effector() -> None:
@@ -331,8 +324,7 @@ def test_arx_follower_position_limits_match_reference_urdf(model_name: str) -> N
 
     expected = [(-2.1, 3.1), (0.0, 3.63), (0.0, 3.2), (-1.45, 1.35), (-1.58, 1.58), (-2.05, 2.05)]
     actual = [
-        (joint["servos"][0]["pos_min"], joint["servos"][0]["pos_max"])
-        for joint in model["joints"]
+        (joint["servos"][0]["pos_min"], joint["servos"][0]["pos_max"]) for joint in model["joints"]
     ]
     assert actual == expected
 
@@ -355,8 +347,7 @@ def test_arx_default_gains_are_the_gravity_assisted_baseline(model_name: str) ->
     model = json.loads(config.resolve_assets().model_config.read_text())
 
     gains = [
-        (joint["servos"][0]["pos_kp"], joint["servos"][0]["pos_kd"])
-        for joint in model["joints"]
+        (joint["servos"][0]["pos_kp"], joint["servos"][0]["pos_kd"]) for joint in model["joints"]
     ]
     if model_name == "ARX_X5":
         assert gains == [(40, 1.2), (40, 1.2), (32, 1.0), (10, 0.8), (10, 0.8), (10, 1)]
@@ -373,8 +364,7 @@ def test_arx_bundles_high_gain_calibration_variant(model_name: str) -> None:
     variant = json.loads((arm_dir / f"{model_name}_high_gain_01.json").read_text())
 
     gains = [
-        (joint["servos"][0]["pos_kp"], joint["servos"][0]["pos_kd"])
-        for joint in variant["joints"]
+        (joint["servos"][0]["pos_kp"], joint["servos"][0]["pos_kd"]) for joint in variant["joints"]
     ]
     if model_name == "ARX_X5":
         assert gains == [(150, 12), (150, 12), (150, 12), (30, 0.8), (25, 0.8), (10, 1)]

@@ -205,9 +205,9 @@ def test_native_backend_forwards_fr3_and_robotiq_arguments(
     assert value_after("--device_model") == "FR3"
     assert value_after("--fr3_address") == "192.168.1.10"
     assert value_after("--fr3_fault_action") == "stop"
-    # The law rides along as the packaged file, which has to exist.
-    law = Path(value_after("--fr3_law"))
-    assert law.name == "FR3_law.json" and law.is_file()
+    assert "--fr3_law" not in captured_args
+    assert value_after("--fr3_joint_stiffness") == "40.0,30.0,50.0,25.0,35.0,25.0,10.0"
+    assert value_after("--fr3_torque_rate_limit") == "true"
     assert value_after("--robotiq_transport") == expected_transport
     assert value_after("--robotiq_endpoint") == expected_endpoint
     assert value_after("--robotiq_port") == ("1502" if expected_transport == "tcp" else "502")
@@ -624,9 +624,7 @@ def test_node_stdout_is_teed_to_persistent_log_file(fake_node, isolated_log_dir)
     fake_node("normal")
     backend = NativeArmBackend()
     try:
-        backend.connect(
-            make_backend_config(), ArmRole.FOLLOWER, topics_for("t-tee", "native-test")
-        )
+        backend.connect(make_backend_config(), ArmRole.FOLLOWER, topics_for("t-tee", "native-test"))
     finally:
         backend.close()
 
@@ -1261,7 +1259,9 @@ def test_consume_status_servo_param_populates_reports():
     floats = (-21.0, 21.0, -30.0, 30.0, -20.5, 20.5, -42.0, 42.0, 0.75)
     backend._consume_status(
         STATUS_STRUCT.pack(
-            int(NativeStatus.SERVO_PARAM), len(floats), 6,
+            int(NativeStatus.SERVO_PARAM),
+            len(floats),
+            6,
             *(floats + (0.0,) * (10 - len(floats))),
             *((1, 1, 1, 1, 40000, 1500) + (0,) * 4),
         )
@@ -1269,7 +1269,9 @@ def test_consume_status_servo_param_populates_reports():
     # A joint without a range query (DM wrist): valid flags 0 -> reported None.
     backend._consume_status(
         STATUS_STRUCT.pack(
-            int(NativeStatus.SERVO_PARAM), len(floats), 6,
+            int(NativeStatus.SERVO_PARAM),
+            len(floats),
+            6,
             *(floats + (0.0,) * (10 - len(floats))),
             *((3, 0, 0, 0, 25500, 800) + (0,) * 4),
         )
@@ -1365,9 +1367,7 @@ def test_concurrent_mode_transitions_are_serialized():
 
     backend._send_lifecycle = send_mode
     first = threading.Thread(
-        target=lambda: capture_error(
-            lambda: backend.set_mode(ArmMode.GRAVITY_COMPENSATION), errors
-        )
+        target=lambda: capture_error(lambda: backend.set_mode(ArmMode.GRAVITY_COMPENSATION), errors)
     )
     second = threading.Thread(target=set_bilateral)
 
@@ -1575,6 +1575,8 @@ def test_failed_native_connect_preserves_error_when_cleanup_fails(monkeypatch):
         assert close_attempts == 1
     finally:
         backend.close()
+
+
 def test_ready_during_move_requires_matching_request_id_and_new_state():
     backend = make_consuming_backend()
     backend._consume_state(pack_state([0.4] * 6, sequence=1))
