@@ -178,6 +178,29 @@ Joint, velocity, Cartesian, torque, collision, owner-liveness, and command
 shape checks remain active. libfranka supplies the robot dynamics and
 kinematics, so the FR3 configuration does not require a packaged URDF.
 
+### 1 kHz control log
+
+`FR3Connection(log_path=...)` makes the node write every control cycle to that
+file (`--fr3_log`), truncated when it opens the arm:
+
+```python
+from openpi_control import read_fr3_log
+
+header, records = read_fr3_log("/data/fr3/session.fr3log")
+records["tau_J_d"]  # (cycles, 7)
+```
+
+A record holds libfranka's measured state (`q`, `dq`, `tau_J`, `dtau_J`,
+`tau_ext`, motor `theta` and `dtheta`, the configured load), the law's joint
+target and output torque (`q_target`, `tau_command`, without gravity),
+`tau_J_d` (the torque that left libfranka the cycle before, after its low-pass
+and rate limit) and libfranka's `gravity` and `coriolis` at that state;
+`monotonic_ns` is the clock of Python's `time.monotonic_ns()`. The header is one
+JSON line naming the fields and the law's gains, filter and collision
+thresholds. The callback only copies the record into a 16 s ring that a writer
+thread drains; the node reports at shutdown how many cycles it wrote and any it
+dropped. A record is 736 bytes, about 2.6 GB per hour.
+
 The dependency builder produces static `libfranka.a` and `libmodbus.a`
 archives. Both are linked directly into the packaged `pi_control_node`, just
 like the existing pinned native dependencies.

@@ -97,6 +97,9 @@ class FR3Connection:
     # along an unplanned path.
     fault_action: str = "stop"
     parameters: FR3ImpedanceParameters = field(default_factory=FR3ImpedanceParameters)
+    # A file the node fills with every 1 kHz control cycle (openpi_control.fr3_log
+    # reads it); None writes nothing. Truncated when the node opens the arm.
+    log_path: Path | None = None
 
     def __post_init__(self) -> None:
         try:
@@ -105,6 +108,11 @@ class FR3Connection:
             raise ConfigurationError(f"invalid FR3 IPv4 address {self.address!r}") from err
         if not isinstance(self.parameters, FR3ImpedanceParameters):
             raise ConfigurationError("FR3 parameters must be FR3ImpedanceParameters")
+        if self.log_path is not None:
+            log_path = Path(self.log_path).expanduser().resolve()
+            if not log_path.parent.is_dir():
+                raise ConfigurationError(f"FR3 log directory {log_path.parent} does not exist")
+            object.__setattr__(self, "log_path", log_path)
         if self.fault_action not in ("stop", "home"):
             raise ConfigurationError(
                 f"FR3 fault_action must be 'stop' or 'home', got {self.fault_action!r}"

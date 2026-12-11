@@ -11,6 +11,7 @@
 #include "pi_driver.hpp"
 #include "pi_fr3_controller.hpp"
 #include "pi_fr3_law.hpp"
+#include "pi_fr3_log.hpp"
 
 struct FR3DriverState {
     uint64_t sequence = 0;
@@ -61,4 +62,7 @@ class DriverFR3 final : public Driver {
     std::condition_variable controller_lifecycle_cv_;
     bool controller_started_ = false;
     bool controller_exited_ = true;
+    // --fr3_log: every control cycle, from the first open() to destruction.
+    std::unique_ptr<FR3Log> log_;
+    uint64_t log_cycle_ = 0;
 };

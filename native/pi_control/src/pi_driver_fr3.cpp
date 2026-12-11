@@ -9,6 +9,7 @@
 #include <franka/model.h>
 #include <franka/robot.h>
 
+#include "json/json.hpp"
 #include "pi_info.hpp"
 
 namespace {
@@ -155,6 +156,23 @@ class ResetMotionGenerator {
     std::array<double, 7> max_goal_acceleration_{5, 5, 5, 5, 5, 5, 5};
 };
 
+// The law a log was recorded under, for its header.
+std::string log_metadata(const CommandLineArgs& cla, const FR3Law& law) {
+    const nlohmann::json metadata = {
+        {"address", cla.fr3_address},
+        {"joint_stiffness", law.gains.joint_stiffness},
+        {"joint_damping", law.gains.joint_damping},
+        {"cartesian_stiffness", law.gains.cartesian_stiffness},
+        {"cartesian_damping", law.gains.cartesian_damping},
+        {"torque_limit", law.limits.torque},
+        {"torque_filter_cutoff_hz", law.torque_filter_cutoff_hz},
+        {"torque_rate_limit", law.torque_rate_limit},
+        {"collision_torque_thresholds", law.collision_torque_thresholds},
+        {"collision_force_thresholds", law.collision_force_thresholds},
+    };
+    return metadata.dump();
+}
+
 void configure_collision_behavior(franka::Robot& robot, const FR3Law& law) {
     // One threshold per joint and per Cartesian axis, applied to both the
     // acceleration and the nominal phase and to both bounds, which is how the
@@ -209,6 +227,11 @@ ReturnCode DriverFR3::open(int baud_rate) {
             }
             PI_INFO("DriverFR3", InfoLevel::ESSENTIAL_0, "FR3 law %s (joint stiffness %s)",
                     law_.source.c_str(), stiffness.str().c_str());
+        }
+        // Opened before the arm is touched, so a bad path stops the node here.
+        if (!cla_.fr3_log.empty() && !log_) {
+            log_ = std::make_unique<FR3Log>(cla_.fr3_log, log_metadata(cla_, law_));
+            PI_INFO("DriverFR3", InfoLevel::ESSENTIAL_0, "FR3 log %s", cla_.fr3_log.c_str());
         }
         impl_->robot = std::make_unique<franka::Robot>(cla_.fr3_address, franka::RealtimeConfig::kIgnore);
         // Clear a latched reflex before taking control. Recovery itself moves
@@ -387,6 +410,30 @@ void DriverFR3::run_controller() {
                     input.elbow_velocity = robot_state.delbow_c[0];
                     apply_pending_command();
                     const auto torque = controller_.compute(input);
+                    if (log_) {
+                        // tau_J_d is the torque that left libfranka last cycle,
+                        // after its low-pass and rate limit.
+                        FR3LogRecord record;
+                        record.cycle = log_cycle_++;
+                        record.monotonic_ns = monotonic_ns();
+                        record.robot_time_s = robot_state.time.toSec();
+                        record.success_rate = robot_state.control_command_success_rate;
+                        record.load_mass = robot_state.m_total;
+                        record.load_center = robot_state.F_x_Ctotal;
+                        record.q = robot_state.q;
+                        record.dq = robot_state.dq;
+                        record.q_target = controller_.commanded_position();
+                        record.tau_command = torque;
+                        record.tau_J_d = robot_state.tau_J_d;
+                        record.tau_J = robot_state.tau_J;
+                        record.dtau_J = robot_state.dtau_J;
+                        record.tau_ext = robot_state.tau_ext_hat_filtered;
+                        record.theta = robot_state.theta;
+                        record.dtheta = robot_state.dtheta;
+                        record.gravity = model.gravity(robot_state);
+                        record.coriolis = input.coriolis;
+                        log_->push(record);
+                    }
                     {
                         std::unique_lock<std::mutex> lock(state_mutex_, std::try_to_lock);
                         if (lock.owns_lock()) {

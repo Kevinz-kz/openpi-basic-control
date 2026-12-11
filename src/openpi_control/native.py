@@ -421,6 +421,8 @@ class NativeArmBackend(ArmBackend):
                 "--fr3_fault_action",
                 config.connection.fault_action,
             ]
+            if config.connection.log_path is not None:
+                connection_args += ["--fr3_log", str(config.connection.log_path)]
             for parameter in fields(config.connection.parameters):
                 value = getattr(config.connection.parameters, parameter.name)
                 if isinstance(value, tuple):

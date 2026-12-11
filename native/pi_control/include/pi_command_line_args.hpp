@@ -78,6 +78,7 @@
 #define OPT_FR3_ADDRESS                           "fr3_address"
 #define OPT_FR3_RESET_POSE                        "fr3_reset_pose"
 #define OPT_FR3_FAULT_ACTION                      "fr3_fault_action"
+#define OPT_FR3_LOG                               "fr3_log"
 #define OPT_VERSION                               "version"
 
 // The wheel's version, injected by CMake from SKBUILD_PROJECT_VERSION. A build
@@ -184,6 +185,8 @@ class CommandLineArgs {
     /// What an FR3 control fault does: "stop" ends the session with the arm
     /// where the reflex left it, "home" drives to fr3_reset_pose first.
     std::string fr3_fault_action;
+    /// Binary file that receives every 1 kHz control cycle (empty: none).
+    std::string fr3_log;
     FR3Law fr3_parameters;
     std::string robotiq_transport; ///< Empty, "rtu", or "tcp".
     std::string robotiq_endpoint;  ///< Serial device for RTU or hostname/address for TCP.

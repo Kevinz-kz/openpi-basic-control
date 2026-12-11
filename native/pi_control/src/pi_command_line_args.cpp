@@ -172,6 +172,8 @@ CommandLineArgs::CommandLineArgs(int argc, char** argv) {
         OPT_FR3_FAULT_ACTION, po::value<std::string>()->default_value("stop"),
         "What an FR3 control fault does: stop (end the session where the reflex "
         "left the arm) or home (drive to the reset pose first)")(
+        OPT_FR3_LOG, po::value<std::string>()->default_value(""),
+        "Binary file that receives every 1 kHz FR3 control cycle (empty: no log)")(
         "fr3_joint_stiffness", po::value<std::string>(), "FR3 joint_stiffness parameter")(
         "fr3_joint_damping", po::value<std::string>(), "FR3 joint_damping parameter")(
         "fr3_cartesian_stiffness", po::value<std::string>(), "FR3 cartesian_stiffness parameter")(
@@ -678,6 +680,7 @@ CommandLineArgs::CommandLineArgs(int argc, char** argv) {
     fr3_address = vm[OPT_FR3_ADDRESS].as<std::string>();
     fr3_reset_pose = vm[OPT_FR3_RESET_POSE].as<std::string>();
     fr3_fault_action = vm[OPT_FR3_FAULT_ACTION].as<std::string>();
+    fr3_log = vm[OPT_FR3_LOG].as<std::string>();
     robotiq_transport = vm[OPT_ROBOTIQ_TRANSPORT].as<std::string>();
     robotiq_endpoint = vm[OPT_ROBOTIQ_ENDPOINT].as<std::string>();
     robotiq_port = vm[OPT_ROBOTIQ_PORT].as<int>();
