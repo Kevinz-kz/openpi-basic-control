@@ -167,6 +167,7 @@ std::string log_metadata(const CommandLineArgs& cla, const FR3Law& law) {
         {"torque_limit", law.limits.torque},
         {"torque_filter_cutoff_hz", law.torque_filter_cutoff_hz},
         {"torque_rate_limit", law.torque_rate_limit},
+        {"target_interpolation_s", law.target_interpolation_s},
         {"collision_torque_thresholds", law.collision_torque_thresholds},
         {"collision_force_thresholds", law.collision_force_thresholds},
     };
@@ -190,7 +191,8 @@ struct DriverFR3::Impl {
 
 DriverFR3::DriverFR3(Device* device, const CommandLineArgs& cla)
     : Driver(device, cla), cla_(cla), impl_(std::make_unique<Impl>()),
-      law_(cla.fr3_parameters), controller_(law_.gains, law_.limits),
+      law_(cla.fr3_parameters),
+      controller_(law_.gains, law_.limits, law_.target_interpolation_s),
       reset_pose_(parse_array<7>(cla.fr3_reset_pose, "FR3 reset pose")) {}
 
 DriverFR3::~DriverFR3() { close(); }
@@ -225,8 +227,9 @@ ReturnCode DriverFR3::open(int baud_rate) {
             for (size_t i = 0; i < law_.gains.joint_stiffness.size(); ++i) {
                 stiffness << (i ? "," : "") << law_.gains.joint_stiffness[i];
             }
-            PI_INFO("DriverFR3", InfoLevel::ESSENTIAL_0, "FR3 law %s (joint stiffness %s)",
-                    law_.source.c_str(), stiffness.str().c_str());
+            PI_INFO("DriverFR3", InfoLevel::ESSENTIAL_0,
+                    "FR3 law %s (joint stiffness %s, target interpolation %.4f s)",
+                    law_.source.c_str(), stiffness.str().c_str(), law_.target_interpolation_s);
         }
         // Opened before the arm is touched, so a bad path stops the node here.
         if (!cla_.fr3_log.empty() && !log_) {
@@ -377,7 +380,7 @@ void DriverFR3::run_controller() {
             running_ = false;
         } else {
             impl_->robot->control(
-                [this, &model](const franka::RobotState& robot_state, franka::Duration) {
+                [this, &model](const franka::RobotState& robot_state, franka::Duration period) {
                     bool notify_started = false;
                     {
                         std::lock_guard<std::mutex> lock(controller_lifecycle_mutex_);
@@ -409,7 +412,7 @@ void DriverFR3::run_controller() {
                                                    robot_state.O_T_EE[14]};
                     input.elbow_velocity = robot_state.delbow_c[0];
                     apply_pending_command();
-                    const auto torque = controller_.compute(input);
+                    const auto torque = controller_.compute(input, period.toSec());
                     if (log_) {
                         // tau_J_d is the torque that left libfranka last cycle,
                         // after its low-pass and rate limit.

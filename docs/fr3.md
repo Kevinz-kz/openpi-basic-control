@@ -150,6 +150,10 @@ with ArmSession() as session:
 
 Policy targets may arrive at a lower frequency while libfranka continues its
 1 kHz torque callback. Position targets remain active until replaced or held.
+With `target_interpolation_s` > 0 each new target ramps linearly over that time
+from the reference in force (set it to the policy's control period for one ramp
+per target); 0, the default, applies a target at once. The 1 kHz log's
+`q_target` is the ramp's point the law tracked that cycle.
 
 Configure the law with `FR3ImpedanceParameters`, a frozen dataclass with the
 original stock defaults:

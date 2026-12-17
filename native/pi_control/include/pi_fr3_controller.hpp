@@ -39,11 +39,16 @@ struct FR3ControllerInput {
 
 class FR3Controller {
    public:
-    FR3Controller(FR3ControllerGains gains, FR3ControllerLimits limits);
+    // target_interpolation_s > 0 ramps each new target linearly over that time from the
+    // reference in force; 0 applies a target at once (a zero-order hold).
+    FR3Controller(FR3ControllerGains gains, FR3ControllerLimits limits,
+                  double target_interpolation_s = 0.0);
 
     void set_target(const std::array<double, 7>& target_position);
     void hold(const std::array<double, 7>& measured_position);
-    std::array<double, 7> compute(const FR3ControllerInput& input);
+    // dt: seconds since the previous cycle, which advances the target ramp.
+    std::array<double, 7> compute(const FR3ControllerInput& input, double dt = 0.0);
+    // The reference the joint PD tracks this cycle (the ramp's current point).
     const std::array<double, 7>& commanded_position() const { return target_position_; }
 
    private:
@@ -53,6 +58,10 @@ class FR3Controller {
     FR3ControllerGains gains_;
     FR3ControllerLimits limits_;
     std::array<double, 7> target_position_{};
+    double target_interpolation_s_ = 0.0;
+    std::array<double, 7> ramp_start_{};
+    std::array<double, 7> ramp_goal_{};
+    double ramp_elapsed_ = 0.0;
     bool initialized_ = false;
     bool position_command_active_ = false;
 };

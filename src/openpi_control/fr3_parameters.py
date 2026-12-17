@@ -27,6 +27,9 @@ class FR3ImpedanceParameters:
     torque_limit: tuple[float, ...] = (86.0, 86.0, 86.0, 86.0, 11.5, 11.5, 11.5)
     torque_filter_cutoff_hz: float = 100.0
     torque_rate_limit: bool = True
+    # Each new target ramps linearly over this time (s) from the reference in force;
+    # 0 applies it at once.
+    target_interpolation_s: float = 0.0
     collision_torque_thresholds: tuple[float, ...] = (40.0, 40.0, 40.0, 40.0, 40.0, 40.0, 40.0)
     collision_force_thresholds: tuple[float, ...] = (40.0, 40.0, 40.0, 40.0, 40.0, 40.0)
 
@@ -67,5 +70,7 @@ class FR3ImpedanceParameters:
             raise ValueError(
                 "velocity, torque, collision limits and filter cutoff must be positive"
             )
+        if self.target_interpolation_s < 0.0:
+            raise ValueError("target_interpolation_s must not be negative")
         if min(self.joint_margin, self.velocity_margin, self.cartesian_margin) < 0.0:
             raise ValueError("soft-limit margins must not be negative")

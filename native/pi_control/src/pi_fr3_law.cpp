@@ -99,6 +99,7 @@ std::set<std::string> known_keys() {
         "torque_limit",
         "torque_filter_cutoff_hz",
         "torque_rate_limit",
+        "target_interpolation_s",
         "collision_torque_thresholds",
         "collision_force_thresholds",
     };
@@ -134,6 +135,7 @@ FR3Law FR3Law::parse(const std::map<std::string, std::string>& root) {
     law.limits.torque = numbers<7>(root, "torque_limit", source);
     law.torque_filter_cutoff_hz = number(root, "torque_filter_cutoff_hz", source);
     law.torque_rate_limit = boolean(root, "torque_rate_limit", source);
+    law.target_interpolation_s = number(root, "target_interpolation_s", source);
     law.collision_torque_thresholds = numbers<7>(root, "collision_torque_thresholds", source);
     law.collision_force_thresholds = numbers<6>(root, "collision_force_thresholds", source);
 
@@ -146,6 +148,9 @@ FR3Law FR3Law::parse(const std::map<std::string, std::string>& root) {
     if (!(law.limits.elbow_velocity > 0.0)) fail(source, "elbow_velocity_limit must be positive");
     if (!(law.torque_filter_cutoff_hz > 0.0)) {
         fail(source, "torque_filter_cutoff_hz must be positive");
+    }
+    if (law.target_interpolation_s < 0.0) {
+        fail(source, "target_interpolation_s must not be negative");
     }
     for (const double margin :
          {law.limits.joint_margin, law.limits.velocity_margin, law.limits.cartesian_margin}) {

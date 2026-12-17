@@ -193,6 +193,7 @@ CommandLineArgs::CommandLineArgs(int argc, char** argv) {
         "fr3_torque_limit", po::value<std::string>(), "FR3 torque_limit parameter")(
         "fr3_torque_filter_cutoff_hz", po::value<std::string>(), "FR3 torque_filter_cutoff_hz parameter")(
         "fr3_torque_rate_limit", po::value<std::string>(), "FR3 torque_rate_limit parameter")(
+        "fr3_target_interpolation_s", po::value<std::string>(), "FR3 target_interpolation_s parameter")(
         "fr3_collision_torque_thresholds", po::value<std::string>(), "FR3 collision_torque_thresholds parameter")(
         "fr3_collision_force_thresholds", po::value<std::string>(), "FR3 collision_force_thresholds parameter")(
         OPT_VERSION, "Print the node version and exit")(
@@ -748,6 +749,7 @@ CommandLineArgs::CommandLineArgs(int argc, char** argv) {
         if (vm.count("fr3_torque_limit")) parameters["torque_limit"] = vm["fr3_torque_limit"].as<std::string>();
         if (vm.count("fr3_torque_filter_cutoff_hz")) parameters["torque_filter_cutoff_hz"] = vm["fr3_torque_filter_cutoff_hz"].as<std::string>();
         if (vm.count("fr3_torque_rate_limit")) parameters["torque_rate_limit"] = vm["fr3_torque_rate_limit"].as<std::string>();
+        if (vm.count("fr3_target_interpolation_s")) parameters["target_interpolation_s"] = vm["fr3_target_interpolation_s"].as<std::string>();
         if (vm.count("fr3_collision_torque_thresholds")) parameters["collision_torque_thresholds"] = vm["fr3_collision_torque_thresholds"].as<std::string>();
         if (vm.count("fr3_collision_force_thresholds")) parameters["collision_force_thresholds"] = vm["fr3_collision_force_thresholds"].as<std::string>();
         try {

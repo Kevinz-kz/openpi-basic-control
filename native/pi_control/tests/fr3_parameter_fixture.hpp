@@ -23,6 +23,7 @@ inline std::map<std::string, std::string> fr3_parameter_values() {
         {"torque_limit", "86,86,86,86,11.5,11.5,11.5"},
         {"torque_filter_cutoff_hz", "100"},
         {"torque_rate_limit", "true"},
+        {"target_interpolation_s", "0"},
         {"collision_torque_thresholds", "40,40,40,40,40,40,40"},
         {"collision_force_thresholds", "40,40,40,40,40,40"},
     };

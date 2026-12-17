@@ -15,6 +15,9 @@ struct FR3Law {
     // fixed 1 Nm per millisecond rate limit.
     double torque_filter_cutoff_hz = 0.0;
     bool torque_rate_limit = true;
+    // Each new target ramps linearly over this time (s) from the reference in
+    // force; 0 applies it at once.
+    double target_interpolation_s = 0.0;
     // One reflex threshold per joint and per Cartesian axis, applied to both
     // the acceleration and the nominal phase and to both bounds.
     std::array<double, 7> collision_torque_thresholds{};

@@ -4,17 +4,26 @@
 #include <cmath>
 #include <stdexcept>
 
-FR3Controller::FR3Controller(FR3ControllerGains gains, FR3ControllerLimits limits)
-    : gains_(gains), limits_(limits) {}
+FR3Controller::FR3Controller(FR3ControllerGains gains, FR3ControllerLimits limits,
+                             double target_interpolation_s)
+    : gains_(gains), limits_(limits), target_interpolation_s_(target_interpolation_s) {}
 
 void FR3Controller::set_target(const std::array<double, 7>& target_position) {
-    target_position_ = target_position;
+    // The ramp starts from the reference in force, not from the previous goal, so a
+    // target that arrives before the last ramp ended does not jump.
+    ramp_start_ = initialized_ ? target_position_ : target_position;
+    ramp_goal_ = target_position;
+    ramp_elapsed_ = 0.0;
+    if (!(target_interpolation_s_ > 0.0)) target_position_ = target_position;
     initialized_ = true;
     position_command_active_ = true;
 }
 
 void FR3Controller::hold(const std::array<double, 7>& measured_position) {
     target_position_ = measured_position;
+    ramp_start_ = measured_position;
+    ramp_goal_ = measured_position;
+    ramp_elapsed_ = target_interpolation_s_;
     initialized_ = true;
     position_command_active_ = false;
 }
@@ -33,8 +42,15 @@ void FR3Controller::add_soft_limit(double value, double lower, double upper, dou
     }
 }
 
-std::array<double, 7> FR3Controller::compute(const FR3ControllerInput& input) {
+std::array<double, 7> FR3Controller::compute(const FR3ControllerInput& input, double dt) {
     if (!initialized_) hold(input.q);
+    if (target_interpolation_s_ > 0.0) {
+        ramp_elapsed_ = std::min(ramp_elapsed_ + std::max(dt, 0.0), target_interpolation_s_);
+        const double fraction = ramp_elapsed_ / target_interpolation_s_;
+        for (size_t i = 0; i < 7; ++i) {
+            target_position_[i] = ramp_start_[i] + fraction * (ramp_goal_[i] - ramp_start_[i]);
+        }
+    }
 
     std::array<double, 7> position_error{};
     std::array<double, 7> velocity_error{};
