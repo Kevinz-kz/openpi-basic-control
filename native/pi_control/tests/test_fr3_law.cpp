@@ -32,6 +32,7 @@ TEST(FR3Law, LoadsDirectParameters) {
     EXPECT_GT(law.limits.elbow_velocity, 0.0);
     EXPECT_GT(law.torque_filter_cutoff_hz, 0.0);
     EXPECT_TRUE(law.torque_rate_limit);
+    EXPECT_EQ(law.target_interpolation_s, 0.0);
 }
 
 TEST(FR3Law, RejectsMalformedParameters) {
@@ -59,6 +60,10 @@ TEST(FR3Law, RejectsMalformedParameters) {
     auto inverted = fr3_parameter_values();
     inverted["joint_lower"] = "3,-1.68,-2.8,-2.95,-2.7,0.45,-2.9";
     expect_rejected(inverted, "joint");
+
+    auto negative_ramp = fr3_parameter_values();
+    negative_ramp["target_interpolation_s"] = "-0.01";
+    expect_rejected(negative_ramp, "target_interpolation_s");
 
     EXPECT_THROW(FR3Law::parse({}), std::runtime_error);
 }

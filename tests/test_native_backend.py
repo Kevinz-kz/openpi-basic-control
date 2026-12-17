@@ -208,6 +208,7 @@ def test_native_backend_forwards_fr3_and_robotiq_arguments(
     assert "--fr3_law" not in captured_args
     assert value_after("--fr3_joint_stiffness") == "40.0,30.0,50.0,25.0,35.0,25.0,10.0"
     assert value_after("--fr3_torque_rate_limit") == "true"
+    assert value_after("--fr3_target_interpolation_s") == "0.0"
     assert value_after("--robotiq_transport") == expected_transport
     assert value_after("--robotiq_endpoint") == expected_endpoint
     assert value_after("--robotiq_port") == ("1502" if expected_transport == "tcp" else "502")

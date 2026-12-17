@@ -107,6 +107,9 @@ def test_fr3_parameters_have_defaults_and_accept_overrides() -> None:
     assert ArmConfig("follower", "FR3", overridden).resolve_assets().model_config.is_file()
     with pytest.raises(ValueError, match="positive"):
         FR3ImpedanceParameters(torque_filter_cutoff_hz=0.0)
+    assert connection.parameters.target_interpolation_s == 0.0
+    with pytest.raises(ValueError, match="target_interpolation_s"):
+        FR3ImpedanceParameters(target_interpolation_s=-0.01)
 
 
 def test_fr3_accepts_the_franka_hand_effector() -> None:
